@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QA Checklist Assistant — TEM Ops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0d0f; --surface: #14161a; --surface2: #1c1f24;
+  --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+  --text: #e8e4dc; --muted: #6b7380;
+  --accent: #f0a030; --accent-bg: rgba(240,160,48,0.1);
+  --pass: #22c55e; --pass-bg: rgba(34,197,94,0.06); --pass-border: rgba(34,197,94,0.2);
+  --warn: #f59e0b; --warn-bg: rgba(245,158,11,0.06); --warn-border: rgba(245,158,11,0.2);
+  --flag: #ef4444; --flag-bg: rgba(239,68,68,0.06); --flag-border: rgba(239,68,68,0.2);
+  --r: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Instrument Sans', sans-serif; min-height: 100vh; font-size: 14px; line-height: 1.6; }
+
+header { display: flex; align-items: center; justify-content: space-between; padding: 16px 28px; border-bottom: 1px solid var(--border); background: rgba(20,22,26,0.9); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10; }
+.suite-tag { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+.suite-tag::before { content: '◆'; font-size: 8px; }
+.tool-name { font-size: 13px; color: var(--muted); }
+
+.layout { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 57px); }
+.sidebar { padding: 24px 20px; border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+.main { padding: 28px; overflow-y: auto; }
+
+.label { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+
+.phase-list { display: flex; flex-direction: column; gap: 6px; }
+.phase-btn {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border-radius: 8px; border: 1px solid var(--border2); background: transparent;
+  color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all 0.15s; text-align: left; width: 100%;
+}
+.phase-btn:hover { border-color: rgba(240,160,48,0.35); color: var(--text); background: var(--surface2); }
+.phase-btn.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.phase-icon { font-size: 16px; width: 20px; text-align: center; }
+.phase-info { flex: 1; }
+.phase-name { font-size: 13px; font-weight: 500; }
+.phase-count { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.phase-btn.active .phase-count { color: rgba(240,160,48,0.7); }
+
+.checklist-preview { padding: 12px; background: var(--surface2); border-radius: 8px; border: 1px solid var(--border); }
+.preview-item { font-size: 12px; color: var(--muted); padding: 4px 0; display: flex; align-items: flex-start; gap: 8px; line-height: 1.4; }
+.preview-item::before { content: '—'; color: var(--border2); flex-shrink: 0; }
+
+.hint-box { padding: 10px 13px; background: var(--surface2); border-radius: 6px; border-left: 2px solid var(--accent); font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+textarea {
+  width: 100%; min-height: 160px; padding: 14px; border-radius: var(--r);
+  border: 1px solid var(--border2); background: var(--surface2); color: var(--text);
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.75;
+  resize: vertical;
+}
+textarea:focus { outline: none; border-color: rgba(240,160,48,0.45); }
+textarea::placeholder { color: var(--muted); }
+
+.btn-primary {
+  width: 100%; padding: 13px; background: var(--accent); color: #000;
+  font-family: inherit; font-size: 14px; font-weight: 600; border: none;
+  border-radius: 8px; cursor: pointer; transition: opacity 0.15s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary:hover { opacity: 0.88; }
+.btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+.spinner { width: 14px; height: 14px; border: 2px solid rgba(0,0,0,0.25); border-top-color: #000; border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.results-area { margin-top: 4px; }
+.results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+.phase-label { font-size: 15px; font-weight: 600; color: var(--text); }
+
+.summary-row { display: flex; gap: 10px; }
+.stat-badge { display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+.stat-pass { background: var(--pass-bg); color: var(--pass); border: 1px solid var(--pass-border); }
+.stat-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+.stat-flag { background: var(--flag-bg); color: var(--flag); border: 1px solid var(--flag-border); }
+
+.qa-item {
+  display: flex; gap: 14px; padding: 14px 16px; border-radius: 9px;
+  border: 1px solid var(--border); margin-bottom: 8px; transition: border-color 0.15s;
+}
+.qa-item.qa-pass { border-color: var(--pass-border); background: var(--pass-bg); }
+.qa-item.qa-warn { border-color: var(--warn-border); background: var(--warn-bg); }
+.qa-item.qa-flag { border-color: var(--flag-border); background: var(--flag-bg); }
+
+.qa-status-icon { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+.qa-pass .qa-status-icon { background: rgba(34,197,94,0.15); color: var(--pass); }
+.qa-warn .qa-status-icon { background: rgba(245,158,11,0.15); color: var(--warn); }
+.qa-flag .qa-status-icon { background: rgba(239,68,68,0.15); color: var(--flag); }
+
+.qa-body { flex: 1; }
+.qa-check { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+.qa-detail { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+.overall-verdict { padding: 14px 16px; border-radius: 9px; background: var(--surface2); border: 1px solid var(--border2); margin-top: 16px; margin-bottom: 4px; }
+.overall-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.overall-text { font-size: 13px; color: var(--text); line-height: 1.5; }
+
+.empty-state { padding: 60px 20px; text-align: center; color: var(--muted); }
+.empty-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.4; }
+.empty-text { font-size: 14px; }
+
+.error-box { padding: 10px 14px; background: rgba(239,68,68,0.07); border: 1px solid rgba(239,68,68,0.2); border-radius: 7px; color: #f87171; font-size: 13px; margin-top: 12px; }
+
+@media (max-width: 780px) {
+  .layout { grid-template-columns: 1fr; height: auto; }
+  .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  .phase-list { flex-direction: row; flex-wrap: wrap; }
+  .phase-btn { width: auto; flex: 1; min-width: 120px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="suite-tag">TEM Ops Suite</span>
+  <span class="tool-name">QA Checklist Assistant</span>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div>
+      <div class="label">QA Phase</div>
+      <div class="phase-list" id="phase-list">
+        <button class="phase-btn active" data-phase="brief" onclick="setPhase(this)">
+          <span class="phase-icon">📋</span>
+          <div class="phase-info">
+            <div class="phase-name">Phase 1 — Brief</div>
+            <div class="phase-count">6 checklist items</div>
+          </div>
+        </button>
+        <button class="phase-btn" data-phase="copy" onclick="setPhase(this)">
+          <span class="phase-icon">✍️</span>
+          <div class="phase-info">
+            <div class="phase-name">Phase 2 — Copy</div>
+            <div class="phase-count">6 checklist items</div>
+          </div>
+        </button>
+        <button class="phase-btn" data-phase="design" onclick="setPhase(this)">
+          <span class="phase-icon">🎨</span>
+          <div class="phase-info">
+            <div class="phase-name">Phase 3 — Design</div>
+            <div class="phase-count">5 checklist items</div>
+          </div>
+        </button>
+        <button class="phase-btn" data-phase="implementation" onclick="setPhase(this)">
+          <span class="phase-icon">⚙️</span>
+          <div class="phase-info">
+            <div class="phase-name">Phase 4 — Implementation</div>
+            <div class="phase-count">9 checklist items</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="label">Checklist preview</div>
+      <div class="checklist-preview" id="checklist-preview"></div>
+    </div>
+
+    <div>
+      <div class="label">What to paste</div>
+      <div class="hint-box" id="phase-hint"></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="label" id="input-label">Paste content to review</div>
+    <textarea id="content" placeholder="Paste your content here..."></textarea>
+    <div style="margin-top: 12px;">
+      <button class="btn-primary" id="qa-btn" onclick="runQA()">
+        <span id="btn-label">Run QA Check →</span>
+      </button>
+      <div id="error-box" class="error-box" style="display:none;"></div>
+    </div>
+
+    <div class="results-area" id="results-area">
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-text">Select a phase, paste your content, and run the check.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PHASES = {
+  brief: {
+    hint: 'Paste the campaign brief content — goals, audience, send date, promo codes, and any compliance notes.',
+    items: [
+      'Campaign goal is clearly defined',
+      'KPIs or success metrics are outlined',
+      'Target audience and exclusion segments are noted',
+      'Send date is accurate and present',
+      'Promo codes and destination links are included (if applicable)',
+      'Compliance notes are present (GDPR/CCPA/opt-out handling)'
+    ]
+  },
+  copy: {
+    hint: 'Paste the full email or SMS copy — subject line, body, CTA text, and any SMS message content.',
+    items: [
+      'No spelling errors or awkward phrasing',
+      'Tone matches the brand voice',
+      'Personalization tags are correct with fallback values (e.g. {{first_name|"there"}})',
+      'CTA is clear, specific, and action-oriented',
+      'SMS copy is within 160 characters and includes opt-out language',
+      'Legal disclaimers are present where required'
+    ]
+  },
+  design: {
+    hint: 'Describe the design in detail — fonts, colors, logo placement, CTA button style, hierarchy, image usage, and how it renders on mobile vs desktop.',
+    items: [
+      'Fonts, colors, and logo match brand guidelines',
+      'Design is visually scannable with a prominent, high-contrast CTA button',
+      'Reviewed across Gmail, Outlook, Apple Mail, iOS, and Android',
+      'Dark mode renders correctly without broken contrast or invisible elements',
+      'MMS images are clear, appropriately sized, and not pixelated'
+    ]
+  },
+  implementation: {
+    hint: 'Describe the Klaviyo setup — all links and UTMs tested, dynamic content behavior, test send results, subject/preview text, and any conditional logic used.',
+    items: [
+      'All links are working and point to the correct destination URLs',
+      'UTM parameters are correct and consistent across all links',
+      'Dynamic or conditional content renders correctly with a valid fallback',
+      'Test send completed to internal list and reviewed on both mobile and desktop',
+      'Subject line and preview text are engaging with no spam trigger words',
+      'Layout is responsive and renders correctly across all major devices',
+      'Alt-text is present and descriptive on all images',
+      'Unsubscribe link is present and functional',
+      'Email footer is correct (physical address, social links, legal text)'
+    ]
+  }
+};
+
+const SYS_QA = `You are a senior QA specialist at The Email Marketers agency. Evaluate the provided content against a specific QA checklist.
+
+Return ONLY a valid JSON object. No markdown fences. No preamble. No trailing text. Exactly this structure:
+{
+  "phase": "string",
+  "items": [
+    {
+      "check": "Name of the checklist item",
+      "status": "pass",
+      "detail": "What you found or why it passes/fails — 1 sentence, specific."
+    }
+  ],
+  "overall": "One-sentence verdict on whether this is ready to advance."
+}
+
+Status values:
+- "pass" = requirement clearly met
+- "warn" = partially met, ambiguous, or PM should verify manually  
+- "flag" = missing or has an issue — must fix before advancing`;
+
+let currentPhase = 'brief';
+
+function setPhase(btn) {
+  document.querySelectorAll('.phase-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentPhase = btn.dataset.phase;
+  renderSidebar();
+  document.getElementById('results-area').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">🔍</div>
+      <div class="empty-text">Paste content above and run the QA check.</div>
+    </div>`;
+  document.getElementById('error-box').style.display = 'none';
+}
+
+function renderSidebar() {
+  const phase = PHASES[currentPhase];
+  const preview = document.getElementById('checklist-preview');
+  preview.innerHTML = phase.items.map(i =>
+    `<div class="preview-item">${i}</div>`
+  ).join('');
+  document.getElementById('phase-hint').textContent = phase.hint;
+}
+
+function renderResults(data) {
+  const area = document.getElementById('results-area');
+  const pass = data.items.filter(i => i.status === 'pass').length;
+  const warn = data.items.filter(i => i.status === 'warn').length;
+  const flag = data.items.filter(i => i.status === 'flag').length;
+
+  const phaseNames = { brief: 'Brief QA', copy: 'Copy QA', design: 'Design QA', implementation: 'Implementation QA' };
+  const icons = { pass: '✓', warn: '⚠', flag: '✗' };
+
+  let html = `
+    <div class="results-header">
+      <div class="phase-label">${phaseNames[currentPhase] || data.phase}</div>
+      <div class="summary-row">
+        ${pass ? `<div class="stat-badge stat-pass">${pass} passed</div>` : ''}
+        ${warn ? `<div class="stat-badge stat-warn">${warn} review</div>` : ''}
+        ${flag ? `<div class="stat-badge stat-flag">${flag} flagged</div>` : ''}
+      </div>
+    </div>`;
+
+  for (const item of data.items) {
+    html += `
+      <div class="qa-item qa-${item.status}">
+        <div class="qa-status-icon">${icons[item.status] || '?'}</div>
+        <div class="qa-body">
+          <div class="qa-check">${item.check}</div>
+          <div class="qa-detail">${item.detail}</div>
+        </div>
+      </div>`;
+  }
+
+  if (data.overall) {
+    html += `
+      <div class="overall-verdict">
+        <div class="overall-label">Overall verdict</div>
+        <div class="overall-text">${data.overall}</div>
+      </div>`;
+  }
+
+  area.innerHTML = html;
+}
+
+async function runQA() {
+  const content = document.getElementById('content').value.trim();
+  if (!content) {
+    const eb = document.getElementById('error-box');
+    eb.textContent = 'Please paste your content before running the check.';
+    eb.style.display = 'block';
+    return;
+  }
+
+  document.getElementById('error-box').style.display = 'none';
+  const btn = document.getElementById('qa-btn');
+  btn.disabled = true;
+  document.getElementById('btn-label').innerHTML = '<span class="spinner"></span> Checking...';
+
+  document.getElementById('results-area').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon" style="animation: spin 1s linear infinite; display:inline-block;">⏳</div>
+      <div class="empty-text" style="margin-top:8px;">Running QA checks...</div>
+    </div>`;
+
+  const phase = PHASES[currentPhase];
+  const checklistText = phase.items.map((item, i) => `${i + 1}. ${item}`).join('\n');
+  const phaseNames = { brief: 'Brief', copy: 'Copy', design: 'Design', implementation: 'Implementation (Klaviyo)' };
+
+  const userMsg = `Phase: ${phaseNames[currentPhase]} QA
+
+Checklist to evaluate:
+${checklistText}
+
+Content to review:
+${content}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1200,
+        system: SYS_QA,
+        messages: [{ role: 'user', content: userMsg }]
+      })
+    });
+
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e?.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const raw = data.content?.map(b => b.text || '').join('') || '';
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    renderResults(parsed);
+  } catch (err) {
+    const eb = document.getElementById('error-box');
+    eb.textContent = 'Error: ' + err.message;
+    eb.style.display = 'block';
+    document.getElementById('results-area').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-text">Something went wrong. Please try again.</div>
+      </div>`;
+  } finally {
+    btn.disabled = false;
+    document.getElementById('btn-label').textContent = 'Run QA Check →';
+  }
+}
+
+renderSidebar();
+</script>
+</body>
+</html>
